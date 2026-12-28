@@ -124,14 +124,15 @@ func TestSyncFixedMessages(t *testing.T) {
 	}
 }
 
-// vossken_version reports the file format this build writes.
-func TestVersionReportsFileFormat(t *testing.T) {
+// vossken_version reports the file format this build writes and, without a release tag, "dev".
+func TestVersion(t *testing.T) {
 	e := decodeEnv(t, call(apiVersion))
 	var v struct {
-		ABI    int `json:"abi"`
-		Format int `json:"format"`
+		Version string `json:"version"`
+		ABI     int    `json:"abi"`
+		Format  int    `json:"format"`
 	}
-	if !e.OK || json.Unmarshal(e.Data, &v) != nil || v.ABI != ABIVersion || v.Format != 1 {
+	if !e.OK || json.Unmarshal(e.Data, &v) != nil || v.Version != "dev" || v.ABI != ABIVersion || v.Format != 1 {
 		t.Fatalf("version: %s", e.Data)
 	}
 }

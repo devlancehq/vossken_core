@@ -20,6 +20,10 @@ import (
 // the app refuses a library with another ABI.
 const ABIVersion = 1
 
+// version is the release this library was built for, such as "1.2.0-beta.1".
+// scripts/build-libs.sh sets it from the release tag; other builds say "dev".
+var version = "dev"
+
 // Envelope, errors, panics
 
 type envelope struct {
@@ -166,7 +170,7 @@ func unlocked(h int64, fn func(s *store.Store) (any, error)) (any, error) {
 
 func apiVersion() (any, error) {
 	v, _, _ := sqlite3.Version()
-	return map[string]any{"abi": ABIVersion, "format": store.LatestFormat(), "kdf": crypto.KDFAlgArgon2id,
+	return map[string]any{"version": version, "abi": ABIVersion, "format": store.LatestFormat(), "kdf": crypto.KDFAlgArgon2id,
 		"aead": "xchacha20poly1305", "sqlite": v}, nil
 }
 

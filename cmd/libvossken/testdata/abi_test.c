@@ -77,9 +77,9 @@ int main(int argc, char **argv) {
 	path(vp, sizeof vp, "v.vault"); path(bp, sizeof bp, "b.vossken-backup"); path(rp, sizeof rp, "r.vault");
 	char *r;
 
-	// Version.
+	// Version; abi_test.go sets the release version like build-libs.sh does.
 	r = ok(vossken_version(), "version");
-	CHECK(has(r, "\"abi\":1") && has(r, "\"aead\":\"xchacha20poly1305\"") && has(r, "\"sqlite\":\"3."), "version: %s", r);
+	CHECK(has(r, "\"version\":\"9.8.7-beta.6\"") && has(r, "\"abi\":1") && has(r, "\"aead\":\"xchacha20poly1305\"") && has(r, "\"sqlite\":\"3."), "version: %s", r);
 	vossken_free_string(r);
 
 	// Create, status, a second create on the same path.

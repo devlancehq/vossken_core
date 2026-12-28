@@ -24,7 +24,7 @@ func TestCABI(t *testing.T) {
 	dir := t.TempDir()
 	lib := filepath.Join(dir, "libvossken.a")
 	build := exec.Command("go", "build", "-buildmode=c-archive",
-		"-tags", "sqlite_omit_load_extension vossken_selftest", "-o", lib, ".")
+		"-tags", "sqlite_omit_load_extension vossken_selftest", "-ldflags", "-X main.version=9.8.7-beta.6", "-o", lib, ".")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}

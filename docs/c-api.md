@@ -82,8 +82,12 @@ and nothing is written. Read it again and retry.
 ## Versions
 
 The current version of the interface (ABI) is **1**. As long as this number stays the same, functions
-are only added, never removed or changed. `vossken_version` returns `{abi, format, kdf, aead, sqlite}`.
-If the ABI isn't the one your app expects, don't use the library.
+are only added, never removed or changed. If the ABI isn't the one your app expects, don't use the
+library.
+
+`vossken_version` returns `{version, abi, format, kdf, aead, sqlite}`. `version` is the release the
+library comes from, such as `1.2.0-beta.1`. Show it to people, so they can tell you which version they
+use. A library you build yourself says `dev`.
 
 ## Error codes
 

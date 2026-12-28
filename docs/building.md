@@ -118,7 +118,8 @@ git push origin v1.2.0-beta.1
 ```
 
 GitHub then checks the tag, runs all checks again and builds the libraries for macOS, iOS and Android. At the end it creates
-a release with all files and their checksums. If the tag is on the wrong branch or a check fails, nothing is published.
+a release with all files and their checksums. The libraries know the version from the tag, there is no number to change in
+the code. If the tag is on the wrong branch or a check fails, nothing is published.
 
 ## Test data for the encryption
 

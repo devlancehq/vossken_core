@@ -25,6 +25,9 @@
 # pinned toolchain (go.mod) and scripts/ios-sim-test.sh runs a full round trip
 # on the simulator.
 #
+# VOSSKEN_VERSION is the release tag, such as v1.2.0 or v1.2.0-beta.1. The
+# library reports it in vossken_version; without it, it says "dev".
+#
 # Without arguments a missing NDK skips Android; a platform named explicitly
 # must build or the script fails (release builds name theirs).
 # The C ABI itself is tested by `make check` (TestCABI).
@@ -36,6 +39,14 @@ IOS_MIN=15.0
 MACOS_MIN=12.0
 ANDROID_API=24
 OUT=out
+VERSION=dev
+if [ -n "${VOSSKEN_VERSION:-}" ]; then
+	if ! [[ $VOSSKEN_VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+		echo "!! VOSSKEN_VERSION '$VOSSKEN_VERSION' is not a version like v1.2.0 or v1.2.0-beta.1" >&2
+		exit 2
+	fi
+	VERSION=${VOSSKEN_VERSION#v}
+fi
 
 EXPLICIT=$#
 PLATFORMS=("$@")
@@ -59,7 +70,7 @@ gobuild() { # out mode [env…]
 	local out=$1 mode=$2
 	shift 2
 	env CGO_ENABLED=1 "$@" go build -tags "$TAGS" -trimpath -buildvcs=false \
-		-ldflags "-s -w -buildid= ${EXTLD:+-extldflags \"$EXTLD\"}" -buildmode="$mode" -o "$out" ./cmd/libvossken
+		-ldflags "-s -w -buildid= -X main.version=$VERSION ${EXTLD:+-extldflags \"$EXTLD\"}" -buildmode="$mode" -o "$out" ./cmd/libvossken
 }
 
 # The Go version must be the pinned toolchain for the Apple builds (the iOS
@@ -198,6 +209,7 @@ build_android() {
 	android_build x86_64 amd64 x86_64-linux-android
 }
 
+echo "-- libvossken version $VERSION"
 for p in "${PLATFORMS[@]}"; do "build_$p"; done
 
 echo
