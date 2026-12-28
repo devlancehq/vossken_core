@@ -1,0 +1,4 @@
+Title,URL,Username,Password,Notes,OTPAuth
+Mock Bank (mock-bank-user),https://bank.example.com/,mock-bank-user,Mock-Pass-Golf-777,mock bank note,otpauth://totp/MockBank:mock-bank-user?secret=JBSWY3DPEHPK3PXP&issuer=MockBank
+Mock Broken 2FA,https://broken.example.com/,broken-mock,Mock-Pass-Hotel-888,,mock-not-a-totp-secret!!
+Mock Plain Key,not a url mock text,plain-mock,Mock-Pass-India-999,,JBSW Y3DP EHPK 3PXP

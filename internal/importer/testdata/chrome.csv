@@ -1,0 +1,8 @@
+name,url,username,password,note
+Mock Mail,https://mail.example.com/login,mock.user@example.com,Mock-Pass-Alpha-111,mock note alpha
+,https://shop.example.org/,shopper-mock,Mock-Pass-Bravo-222,
+Mock App,android://mockhash@com.example.mockapp/,app-mock-user,Mock-Pass-Charlie-333,
+,,,,
+Mock Mail,https://mail.example.com/login,mock.user@example.com,Mock-Pass-Alpha-111,mock note alpha
+"Mock, Quoted","https://quoted.example.net/","quoted-mock","Mock-Pass-""Delta""-444","line one mock
+line two mock"

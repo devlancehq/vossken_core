@@ -1,0 +1,41 @@
+# Build output
+/out/
+*.a
+*.so
+*.dylib
+*.h.gch
+*.test
+*.prof
+
+# Vault files and SQLite side files — never commit real or test vaults
+*.vault
+*.vault-wal
+*.vault-shm
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Backups / exports
+*.vossken-backup
+
+# Fuzz corpus found locally (commit interesting cases deliberately)
+/*/testdata/fuzz/
+
+# Local multi-repo workspace
+go.work
+go.work.sum
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/settings.json
+
+# CI caches
+/.go/
+/.cache/
+/.bin/
+/dist/

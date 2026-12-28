@@ -1,0 +1,22 @@
+# gitleaks configuration: default rules + narrow allowlists. Run locally with
+# `gitleaks detect` before pushing.
+title = "Vossken core"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "SYNTHETIC test vectors and fixtures (fixed public inputs, throwaway test vaults); each file says so."
+# Exact files only (a new file in testdata/ is scanned like everything else).
+paths = [
+  '''^internal/crypto/testdata/composition_v1\.json$''',
+  '''^internal/crypto/testdata/gen_composition_v1\.py$''',
+  '''^internal/vault/testdata/records_schema1\.json$''',
+  '''^internal/vault/store/testdata/format_v1\.json$''',
+  '''^internal/crypto/hkdf_test\.go$''',
+  '''^internal/vault/fields_test\.go$''',
+]
+# The private-key type detector compares against PEM header literals.
+regexes = [
+  '''-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-----"\)\)''',
+]

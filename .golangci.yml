@@ -1,0 +1,41 @@
+version: "2"
+
+run:
+  build-tags: [sqlite_omit_load_extension]
+  tests: true
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - gosec
+    - errorlint
+    - misspell
+    - unconvert
+    - copyloopvar
+    - nolintlint
+  settings:
+    errcheck:
+      exclude-functions:
+        # `defer rows.Close()` / `defer tx.Rollback()` (a no-op after Commit):
+        # the real errors come from rows.Err() and tx.Commit(), which are checked.
+        - (*database/sql.Rows).Close
+        - (*database/sql.Tx).Rollback
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    rules:
+      # Tests: fixed-seed math/rand for reproducible property tests, the test
+      # binary re-running itself as a helper process, committed fixture files,
+      # ignored errors in setup helpers.
+      - path: _test\.go
+        linters: [gosec, errcheck]
+      # Vault / backup file paths are the app's own choice by design (its
+      # private storage), validated by checkPath; not user-controlled input
+      # from a network.
+      - path: ^internal/(vault/store|backup)/
+        text: "G304|G703"
+        linters: [gosec]
+
+formatters:
+  enable: [gofmt]
