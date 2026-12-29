@@ -115,5 +115,5 @@ We want you to know what the core can't do:
 - **Sizes are visible.** The length of an encrypted item shows roughly how much is in it.
 - **An older state can be put back.** Someone who can write to your device can replace the
   vault file, or a complete entry in it, with an older copy.
-- **No outside expert has checked the security yet.** This has to happen before a public
-  launch.
+- **No outside expert has checked the security yet.** The code is public, so anyone can look
+  at how it works.
