@@ -85,14 +85,8 @@ func visibleUsername(it *vault.Item) string {
 
 // visibleDomain is the domain of the first Website field that isn't hidden.
 func visibleDomain(it *vault.Item) string {
-	for i := range it.Fields {
-		f := &it.Fields[i]
-		if f.Kind != vault.FieldURL || f.IsReadOnly() || f.IsHidden() {
-			continue
-		}
-		if s, ok := SiteOfWebsite(f.Value); ok {
-			return s.Domain
-		}
+	if d := visibleDomains(it); len(d) > 0 {
+		return d[0]
 	}
 	return ""
 }

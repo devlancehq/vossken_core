@@ -14,9 +14,10 @@ import (
 )
 
 // Credential provider calls, used by the Android autofill / credential provider
-// and the Apple AutoFill extension (not by the Flutter app). Expected outcomes
-// (not verified, other site, …) are "status" values, not errors. No call returns
-// a passkey's private key; vossken_cred_fill returns the values for one fill.
+// and the Apple AutoFill extension. The Flutter app uses only the list of accounts.
+// Expected outcomes (not verified, other site, …) are "status" values, not errors.
+// No call returns a passkey's private key; vossken_cred_fill returns the values for
+// one fill.
 
 // credFiles are device-only files next to settings.json (absolute paths, or "").
 type credFiles struct {
@@ -59,6 +60,12 @@ func apiCredCandidates(h int64, raw []byte) (any, error) {
 	}, env credentials.Env) (any, error) {
 		return credentials.Candidates(s, r.Caller, env)
 	})
+}
+
+// apiCredIdentities → every login's and passkey's name, for the OS's own list of
+// accounts. No hidden values.
+func apiCredIdentities(h int64) (any, error) {
+	return unlocked(h, func(s *store.Store) (any, error) { return credentials.Identities(s) })
 }
 
 // apiCredFill → the values for one fill.

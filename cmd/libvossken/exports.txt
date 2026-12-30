@@ -1,4 +1,4 @@
-# libvossken release exports (ABI 1): exactly these 67 functions, sorted.
+# libvossken release exports (ABI 1): exactly these 68 functions, sorted.
 # Checked by TestExportList (Go tests) and scripts/check-apple-libs.sh (every Apple library).
 # Change only together with docs/c-api.md; an export is never removed within an ABI.
 vossken_add_folder
@@ -13,6 +13,7 @@ vossken_copy
 vossken_create
 vossken_cred_candidates
 vossken_cred_fill
+vossken_cred_identities
 vossken_cred_save
 vossken_cred_save_matches
 vossken_damaged

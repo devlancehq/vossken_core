@@ -128,7 +128,7 @@ Only for importing from other password managers: `IMPORT_FORMAT`, `IMPORT_TOO_LA
 
 ## All functions
 
-There are 71.
+There are 72.
 
 | Area | Functions |
 |---|---|
@@ -141,7 +141,7 @@ There are 71.
 | Multi-select | `vossken_move_records`, `vossken_delete_preview`, `vossken_delete_records` |
 | Backups | `vossken_export`, `vossken_restore`, `vossken_import`, `vossken_backup_info`, `vossken_import_restore_deleted`, `vossken_import_progress` |
 | Import from other managers | `vossken_import_foreign_preview`, `vossken_import_foreign_commit`, `vossken_import_received_preview`, `vossken_import_received_commit` |
-| Autofill and passkeys | `vossken_cred_candidates`, `vossken_cred_fill`, `vossken_cred_save_matches`, `vossken_cred_save`, `vossken_passkey_create`, `vossken_passkey_list`, `vossken_passkey_get`, `vossken_assetlinks_check` |
+| Autofill and passkeys | `vossken_cred_candidates`, `vossken_cred_identities`, `vossken_cred_fill`, `vossken_cred_save_matches`, `vossken_cred_save`, `vossken_passkey_create`, `vossken_passkey_list`, `vossken_passkey_get`, `vossken_assetlinks_check` |
 | Sync | `vossken_sync_check_server`, `vossken_sync_enable`, `vossken_sync_join`, `vossken_sync_now`, `vossken_sync_status`, `vossken_sync_disable`, `vossken_sync_set_pin`, `vossken_sync_relogin` |
 | Devices | `vossken_sync_devices`, `vossken_sync_rename_device`, `vossken_sync_revoke_device`, `vossken_sync_remove_device`, `vossken_sync_ack_devices`, `vossken_sync_rejoin`, `vossken_sync_sign_out` |
 

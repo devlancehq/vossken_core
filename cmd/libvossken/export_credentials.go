@@ -16,6 +16,11 @@ func vossken_cred_candidates(h C.int64_t, req *C.uint8_t, reqLen C.size_t) *C.ch
 	})
 }
 
+//export vossken_cred_identities
+func vossken_cred_identities(h C.int64_t) *C.char {
+	return callExport(func(*inputs) fn { return func() (any, error) { return apiCredIdentities(int64(h)) } })
+}
+
 //export vossken_cred_fill
 func vossken_cred_fill(h C.int64_t, req *C.uint8_t, reqLen C.size_t) *C.char {
 	return callExport(func(in *inputs) fn {

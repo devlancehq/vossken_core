@@ -11,7 +11,7 @@ import (
 
 // wantExports is the number of release exports (ABI 1).
 // Bump it only together with exports.txt and docs/c-api.md.
-const wantExports = 71
+const wantExports = 72
 
 // TestExportList pins the release exports: the //export functions of the
 // release build (no vossken_selftest) must be exactly exports.txt, and

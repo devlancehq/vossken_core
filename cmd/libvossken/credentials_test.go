@@ -96,6 +96,12 @@ func TestCredentialAPIKeyNeverInOutput(t *testing.T) {
 		t.Fatalf("%+v", saved)
 	}
 	run(func() (any, error) { return apiCredCandidates(h, credReq(t, map[string]any{"caller": web}, nil)) })
+	var names credentials.IdentitiesResult
+	json.Unmarshal(run(func() (any, error) { return apiCredIdentities(h) }), &names)
+	if len(names.Logins) != 1 || names.Logins[0].ItemID != id || len(names.Passkeys) != 1 ||
+		names.Passkeys[0].CredentialID != p.CredentialID {
+		t.Fatalf("%+v", names)
+	}
 	var item itemView
 	json.Unmarshal(run(func() (any, error) { return apiGetItem(h, p.ItemID) }), &item)
 	for _, f := range item.Fields {
