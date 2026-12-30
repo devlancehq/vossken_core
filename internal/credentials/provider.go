@@ -421,6 +421,7 @@ type PasskeyCreateRequest struct {
 	UserName        string          `json:"userName,omitempty"`
 	UserDisplayName string          `json:"userDisplayName,omitempty"`
 	Exclude         []string        `json:"exclude,omitempty"` // base64url credential IDs
+	PRF             json.RawMessage `json:"prf,omitempty"`     // as in WebAuthn: {"eval":{"first","second"}}, base64url, not hashed
 	// Where to save: ItemID + Rev for an existing item, or NewItemName for a new one.
 	ItemID      string `json:"itemId,omitempty"`
 	Rev         string `json:"rev,omitempty"`
@@ -430,14 +431,15 @@ type PasskeyCreateRequest struct {
 
 // PasskeyCreateResult is the public registration data; the private key stays in the item.
 type PasskeyCreateResult struct {
-	Status            string `json:"status"`
-	ItemID            string `json:"itemId,omitempty"`
-	RPID              string `json:"rpId,omitempty"`
-	CredentialID      string `json:"credentialId,omitempty"`      // base64url
-	AttestationObject string `json:"attestationObject,omitempty"` // base64url
-	AuthenticatorData string `json:"authenticatorData,omitempty"` // base64url
-	PublicKey         string `json:"publicKey,omitempty"`         // SPKI, base64url
-	ResponseJSON      string `json:"responseJson,omitempty"`      // Android RegistrationResponseJSON
+	Status            string             `json:"status"`
+	ItemID            string             `json:"itemId,omitempty"`
+	RPID              string             `json:"rpId,omitempty"`
+	CredentialID      string             `json:"credentialId,omitempty"`      // base64url
+	AttestationObject string             `json:"attestationObject,omitempty"` // base64url
+	AuthenticatorData string             `json:"authenticatorData,omitempty"` // base64url
+	PublicKey         string             `json:"publicKey,omitempty"`         // SPKI, base64url
+	ResponseJSON      string             `json:"responseJson,omitempty"`      // Android RegistrationResponseJSON
+	PRF               *passkey.PRFResult `json:"prf,omitempty"`               // only if the site asked for it
 }
 
 func (r PasskeyCreateRequest) parse() (*passkey.CreateRequest, string, error) {
@@ -466,6 +468,9 @@ func (r PasskeyCreateRequest) parse() (*passkey.CreateRequest, string, error) {
 			return nil, "", errBadRequest
 		}
 		cr.ExcludeCredentials = append(cr.ExcludeCredentials, id)
+	}
+	if cr.PRF, err = passkey.ParsePRF(r.PRF, true); err != nil {
+		return nil, "", errBadRequest
 	}
 	return cr, "", nil
 }
@@ -524,9 +529,24 @@ func PasskeyCreate(s *store.Store, r PasskeyCreateRequest, env Env) (PasskeyCrea
 		return PasskeyCreateResult{}, err
 	}
 	defer crypto.Wipe(created.PrivateKey)
+	// Every new passkey gets a PRF secret, asked for or not: it can't be added later,
+	// because two devices could add different ones.
+	prfSecret := passkey.NewPRFSecret()
+	defer crypto.Wipe(prfSecret)
+	var prf *passkey.PRFResult
+	if cr.PRF != nil {
+		enabled := true
+		prf = &passkey.PRFResult{Enabled: &enabled}
+		if cr.PRF.Eval != nil {
+			if prf.Results, err = passkey.EvalPRF(prfSecret, cr.PRF.Eval); err != nil {
+				return PasskeyCreateResult{}, err
+			}
+		}
+	}
 	field, err := vault.NewPasskeyField("Passkey", vault.NewPasskey{
 		CredentialID: created.CredentialID, RPID: rp, UserHandle: cr.UserHandle,
 		UserName: cr.UserName, UserDisplayName: cr.UserDisplayName, PrivateKey: created.PrivateKey,
+		PRFSecret: prfSecret,
 	})
 	if err != nil {
 		return PasskeyCreateResult{}, err
@@ -550,7 +570,7 @@ func PasskeyCreate(s *store.Store, r PasskeyCreateRequest, env Env) (PasskeyCrea
 	if err != nil {
 		return PasskeyCreateResult{}, err
 	}
-	resp, err := passkey.RegistrationResponseJSON(created)
+	resp, err := passkey.RegistrationResponseJSON(created, prf)
 	if err != nil {
 		return PasskeyCreateResult{}, err
 	}
@@ -561,6 +581,7 @@ func PasskeyCreate(s *store.Store, r PasskeyCreateRequest, env Env) (PasskeyCrea
 		AuthenticatorData: passkey.EncodeID(created.AuthenticatorData),
 		PublicKey:         passkey.EncodeID(created.PublicKeySPKI),
 		ResponseJSON:      string(resp),
+		PRF:               prf,
 	}, nil
 }
 
@@ -591,18 +612,18 @@ type PasskeyListResult struct {
 	Passkeys []PasskeyRow `json:"passkeys"`
 }
 
-func (r PasskeyListRequest) parse() (rpID string, allow map[string]bool, err error) {
+func (r PasskeyListRequest) parse() (rpID string, allow map[string]bool, prf *passkey.PRFRequest, err error) {
 	allow = map[string]bool{}
 	ids := r.Allow
 	rpID = r.RPID
 	if len(r.Options) > 0 {
 		var opts string
 		if json.Unmarshal(r.Options, &opts) != nil {
-			return "", nil, errBadRequest
+			return "", nil, nil, errBadRequest
 		}
 		gr, err := passkey.ParseRequestOptions([]byte(opts))
 		if err != nil {
-			return "", nil, errBadRequest
+			return "", nil, nil, errBadRequest
 		}
 		if gr.RPID != "" {
 			rpID = gr.RPID
@@ -610,21 +631,21 @@ func (r PasskeyListRequest) parse() (rpID string, allow map[string]bool, err err
 		for _, id := range gr.AllowCredentials {
 			allow[passkey.EncodeID(id)] = true
 		}
-		return rpID, allow, nil
+		return rpID, allow, gr.PRF, nil
 	}
 	for _, e := range ids {
 		id, err := base64.RawURLEncoding.DecodeString(e)
 		if err != nil || len(id) == 0 {
-			return "", nil, errBadRequest
+			return "", nil, nil, errBadRequest
 		}
 		allow[passkey.EncodeID(id)] = true
 	}
-	return rpID, allow, nil
+	return rpID, allow, nil, nil
 }
 
 // PasskeyList returns the passkeys for the rpId, after the caller check.
 func PasskeyList(s *store.Store, r PasskeyListRequest, env Env) (PasskeyListResult, error) {
-	rpID, allow, err := r.parse()
+	rpID, allow, _, err := r.parse()
 	if err != nil {
 		return PasskeyListResult{}, err
 	}
@@ -662,9 +683,13 @@ type PasskeyGetRequest struct {
 	ItemID         string `json:"itemId"`
 	FieldID        string `json:"fieldId"`
 	ClientDataHash string `json:"clientDataHash"` // base64url SHA-256 from the browser or OS
+	// Without Options, as in WebAuthn: {"eval":{"first","second"},"evalByCredential":{"<id>":{…}}},
+	// base64url, not hashed.
+	PRF json.RawMessage `json:"prf,omitempty"`
 }
 
-// PasskeyGetResult is the assertion (no key material).
+// PasskeyGetResult is the assertion. It has no key material of the passkey; PRF holds
+// the keys the site asked for.
 type PasskeyGetResult struct {
 	Status            string `json:"status"`
 	CredentialID      string `json:"credentialId,omitempty"`
@@ -672,14 +697,21 @@ type PasskeyGetResult struct {
 	AuthenticatorData string `json:"authenticatorData,omitempty"`
 	Signature         string `json:"signature,omitempty"`
 	ResponseJSON      string `json:"responseJson,omitempty"` // Android AuthenticationResponseJSON
+	// Missing if the site didn't ask, or if the passkey has no PRF secret.
+	PRF *passkey.PRFResult `json:"prf,omitempty"`
 }
 
 // PasskeyGet checks the caller again, signs in the core and records "last used"
 // on this device. Call only after user verification in the sheet.
 func PasskeyGet(s *store.Store, r PasskeyGetRequest, env Env) (PasskeyGetResult, error) {
-	rpID, allow, err := r.parse()
+	rpID, allow, asked, err := r.parse()
 	if err != nil {
 		return PasskeyGetResult{}, err
+	}
+	if len(r.Options) == 0 {
+		if asked, err = passkey.ParsePRF(r.PRF, false); err != nil {
+			return PasskeyGetResult{}, errBadRequest
+		}
 	}
 	cdh, err := base64.RawURLEncoding.DecodeString(r.ClientDataHash)
 	if err != nil || len(cdh) != 32 {
@@ -713,9 +745,20 @@ func PasskeyGet(s *store.Store, r PasskeyGetRequest, env Env) (PasskeyGetResult,
 	}); err != nil {
 		return PasskeyGetResult{}, &vault.Error{Code: vault.CodeTampered, Msg: "This passkey can't be used"}
 	}
+	var prf *passkey.PRFResult
+	if in := asked.For(field.Passkey.CredentialID); in != nil && field.Passkey.HasPRF {
+		prf = &passkey.PRFResult{}
+		if err := field.UsePRFSecret(func(secret []byte) error {
+			var err error
+			prf.Results, err = passkey.EvalPRF(secret, in)
+			return err
+		}); err != nil {
+			return PasskeyGetResult{}, &vault.Error{Code: vault.CodeTampered, Msg: "This passkey can't be used"}
+		}
+	}
 	credID, _ := base64.RawURLEncoding.DecodeString(field.Passkey.CredentialID)
 	userHandle, _ := base64.RawURLEncoding.DecodeString(field.Passkey.UserHandle)
-	resp, err := passkey.AssertionResponseJSON(credID, authData, sig, userHandle)
+	resp, err := passkey.AssertionResponseJSON(credID, authData, sig, userHandle, prf)
 	if err != nil {
 		return PasskeyGetResult{}, err
 	}
@@ -725,7 +768,7 @@ func PasskeyGet(s *store.Store, r PasskeyGetRequest, env Env) (PasskeyGetResult,
 	return PasskeyGetResult{
 		Status: StatusOK, CredentialID: field.Passkey.CredentialID, UserHandle: field.Passkey.UserHandle,
 		AuthenticatorData: passkey.EncodeID(authData), Signature: passkey.EncodeID(sig),
-		ResponseJSON: string(resp),
+		ResponseJSON: string(resp), PRF: prf,
 	}, nil
 }
 

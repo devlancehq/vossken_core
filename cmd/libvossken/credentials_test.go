@@ -30,7 +30,7 @@ func credReq(t *testing.T, req any, files map[string]string) []byte {
 }
 
 // The credential calls through the API, and: no output of any API call contains the
-// passkey's private key.
+// passkey's private key or PRF secret.
 func TestCredentialAPIKeyNeverInOutput(t *testing.T) {
 	h, _, _ := createVault(t)
 	id := addItem(t, h, `{"name":"GitHub","folderId":null,"fields":[{"kind":"url","label":"Website","value":"github.com"},`+
@@ -48,12 +48,13 @@ func TestCredentialAPIKeyNeverInOutput(t *testing.T) {
 		return e.Data
 	}
 
-	opts, _ := json.Marshal(`{"rp":{"id":"github.com"},"user":{"id":"dXNlcg","name":"alice"},"challenge":"YQ"}`)
+	opts, _ := json.Marshal(`{"rp":{"id":"github.com"},"user":{"id":"dXNlcg","name":"alice"},"challenge":"YQ",` +
+		`"extensions":{"prf":{"eval":{"first":"b25l"}}}}`)
 	var created credentials.PasskeyCreateResult
 	json.Unmarshal(run(func() (any, error) {
 		return apiPasskeyCreate(h, credReq(t, map[string]any{"caller": web, "options": json.RawMessage(opts), "newItemName": "github.com"}, nil))
 	}), &created)
-	if created.Status != "ok" || created.ResponseJSON == "" {
+	if created.Status != "ok" || created.ResponseJSON == "" || created.PRF == nil || created.PRF.Results == nil {
 		t.Fatalf("%+v", created)
 	}
 	var list credentials.PasskeyListResult
@@ -69,9 +70,10 @@ func TestCredentialAPIKeyNeverInOutput(t *testing.T) {
 	var got credentials.PasskeyGetResult
 	json.Unmarshal(run(func() (any, error) {
 		return apiPasskeyGet(h, credReq(t, map[string]any{"caller": web, "rpId": "github.com", "itemId": p.ItemID,
-			"fieldId": p.FieldID, "clientDataHash": base64.RawURLEncoding.EncodeToString(cdh[:])}, map[string]string{"lastUsed": used}))
+			"fieldId": p.FieldID, "clientDataHash": base64.RawURLEncoding.EncodeToString(cdh[:]),
+			"prf": json.RawMessage(`{"eval":{"first":"b25l"}}`)}, map[string]string{"lastUsed": used}))
 	}), &got)
-	if got.Status != "ok" || got.Signature == "" {
+	if got.Status != "ok" || got.Signature == "" || got.PRF == nil || *got.PRF.Results != *created.PRF.Results {
 		t.Fatalf("%+v", got)
 	}
 	var fill credentials.FillResult
@@ -108,7 +110,7 @@ func TestCredentialAPIKeyNeverInOutput(t *testing.T) {
 	run(func() (any, error) { return apiListItems(h, nil) })
 	run(func() (any, error) { return apiSearch(h, []byte("github")) })
 	run(func() (any, error) { return apiListTree(h) })
-	for _, part := range []string{"", "value", "privateKey", "key"} {
+	for _, part := range []string{"", "value", "privateKey", "key", "prfSecret", "ext"} {
 		for _, copy := range []bool{false, true} {
 			b := call(func() (any, error) { return apiPart(h, p.ItemID, p.FieldID, part, copy) })
 			outs = append(outs, b)
@@ -128,16 +130,18 @@ func TestCredentialAPIKeyNeverInOutput(t *testing.T) {
 		}
 		for _, f := range rec.Item.Fields {
 			if f.Passkey != nil {
-				f.UsePasskeyKey(func(k []byte) error {
+				collect := func(k []byte) error {
 					secrets = append(secrets, bytes.Clone(k), []byte(base64.StdEncoding.EncodeToString(k)),
 						[]byte(base64.RawURLEncoding.EncodeToString(k)), []byte(hex.EncodeToString(k)))
 					return nil
-				})
+				}
+				f.UsePasskeyKey(collect)
+				f.UsePRFSecret(collect)
 			}
 		}
 		return nil, nil
 	})
-	if len(secrets) != 4 {
+	if len(secrets) != 8 {
 		t.Fatal("no stored key found")
 	}
 	for _, o := range outs {
@@ -146,8 +150,10 @@ func TestCredentialAPIKeyNeverInOutput(t *testing.T) {
 				t.Fatalf("private key in an API output: %s", o)
 			}
 		}
-		if bytes.Contains(o, []byte("privateKey")) {
-			t.Fatalf("privateKey key name in an output: %s", o)
+		for _, name := range []string{"privateKey", "prfSecret"} {
+			if bytes.Contains(o, []byte(name)) {
+				t.Fatalf("%s key name in an output: %s", name, o)
+			}
 		}
 	}
 }

@@ -42,6 +42,7 @@ fuzz:
 	go test -tags $(TAGS) -run '^$$' -fuzz '^FuzzParseSetupLink$$' -fuzztime $(FUZZTIME) ./protocol
 	go test -tags $(TAGS) -run '^$$' -fuzz '^FuzzProtocolValidateIDAgrees$$' -fuzztime $(FUZZTIME) ./internal/vault
 	go test -tags $(TAGS) -run '^$$' -fuzz FuzzDecodeRecordPlaintext -fuzztime $(FUZZTIME) ./internal/vault
+	go test -tags $(TAGS) -run '^$$' -fuzz '^FuzzParseOptions$$' -fuzztime $(FUZZTIME) ./internal/passkey
 	go test -tags $(TAGS) -run '^$$' -fuzz '^FuzzChromeCSV$$' -fuzztime $(FUZZTIME) ./internal/importer
 	go test -tags $(TAGS) -run '^$$' -fuzz '^FuzzFirefoxCSV$$' -fuzztime $(FUZZTIME) ./internal/importer
 	go test -tags $(TAGS) -run '^$$' -fuzz '^FuzzAppleCSV$$' -fuzztime $(FUZZTIME) ./internal/importer

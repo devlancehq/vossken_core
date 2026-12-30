@@ -6,13 +6,16 @@ import (
 	"encoding/json"
 
 	"github.com/devlancehq/vossken_core/internal/crypto"
+	"github.com/devlancehq/vossken_core/internal/passkey"
 )
 
 // Passkey provider support. The private key is a hidden "passkey" field inside a
 // normal item. It is created here from a key that package passkey generated and
-// read only through UsePasskeyKey, so it never leaves the core.
+// read only through UsePasskeyKey, so it never leaves the core. The same goes for the
+// PRF secret and UsePRFSecret.
 
-// NewPasskey is a passkey to store. PrivateKey is PKCS#8 DER (P-256); the caller wipes it.
+// NewPasskey is a passkey to store. PrivateKey is PKCS#8 DER (P-256). PRFSecret is
+// nil if the passkey came without one. The caller wipes both.
 type NewPasskey struct {
 	CredentialID    []byte // 16..1023 bytes
 	RPID            string
@@ -20,6 +23,7 @@ type NewPasskey struct {
 	UserName        string
 	UserDisplayName string
 	PrivateKey      []byte
+	PRFSecret       []byte
 }
 
 var (
@@ -33,7 +37,8 @@ var (
 // key stays in memory as long as the decoded record.
 func NewPasskeyField(label string, p NewPasskey) (Field, error) {
 	if len(p.CredentialID) < 16 || len(p.CredentialID) > 1023 || len(p.UserHandle) == 0 ||
-		len(p.UserHandle) > 64 || p.RPID == "" || len(p.PrivateKey) == 0 {
+		len(p.UserHandle) > 64 || p.RPID == "" || len(p.PrivateKey) == 0 ||
+		(p.PRFSecret != nil && len(p.PRFSecret) != passkey.PRFSecretSize) {
 		return Field{}, errBadPasskey
 	}
 	for _, s := range []string{label, p.RPID, p.UserName, p.UserDisplayName} {
@@ -58,13 +63,16 @@ func NewPasskeyField(label string, p NewPasskey) (Field, error) {
 	b.WriteString(`,"userDisplayName":`)
 	writeJSON(&b, p.UserDisplayName)
 	b.WriteString(`,"alg":-7,"privateKey":"`)
-	key := make([]byte, base64.StdEncoding.EncodedLen(len(p.PrivateKey)))
-	base64.StdEncoding.Encode(key, p.PrivateKey)
-	b.Write(key) // base64 needs no JSON escaping
-	crypto.Wipe(key)
+	writeBase64(&b, p.PrivateKey)
 	b.WriteString(`","createdAt":`)
 	writeJSON(&b, createdAt)
-	b.WriteString(`,"ext":{}},"hidden":true}`)
+	b.WriteString(`,"ext":{`)
+	if p.PRFSecret != nil {
+		b.WriteString(`"prfSecret":"`)
+		writeBase64(&b, p.PRFSecret)
+		b.WriteString(`"`)
+	}
+	b.WriteString(`}},"hidden":true}`)
 	raw := b.Bytes()
 	f := decodeField(raw)
 	if f.Passkey == nil {
@@ -72,6 +80,14 @@ func NewPasskeyField(label string, p NewPasskey) (Field, error) {
 		return Field{}, errBadPasskey
 	}
 	return f, nil
+}
+
+// writeBase64 writes a secret as base64, which needs no JSON escaping.
+func writeBase64(b *bytes.Buffer, secret []byte) {
+	enc := make([]byte, base64.StdEncoding.EncodedLen(len(secret)))
+	base64.StdEncoding.Encode(enc, secret)
+	b.Write(enc)
+	crypto.Wipe(enc)
 }
 
 // UsePasskeyKey decodes the private key, passes it to fn and wipes it afterwards.
@@ -88,8 +104,30 @@ func (f Field) UsePasskeyKey(fn func(pkcs8 []byte) error) error {
 	if json.Unmarshal(f.raw, &outer) != nil {
 		return errBadPasskey
 	}
-	defer crypto.Wipe(outer.Value.PrivateKey)
-	quoted := outer.Value.PrivateKey
+	return useSecret(outer.Value.PrivateKey, fn)
+}
+
+// UsePRFSecret is UsePasskeyKey for the PRF secret. Check HasPRF first.
+func (f Field) UsePRFSecret(fn func(secret []byte) error) error {
+	if f.Passkey == nil || f.raw == nil || !f.Passkey.HasPRF {
+		return ErrNotPasskey
+	}
+	var outer struct {
+		Value struct {
+			Ext struct {
+				PRFSecret json.RawMessage `json:"prfSecret"`
+			} `json:"ext"`
+		} `json:"value"`
+	}
+	if json.Unmarshal(f.raw, &outer) != nil {
+		return errBadPasskey
+	}
+	return useSecret(outer.Value.Ext.PRFSecret, fn)
+}
+
+// useSecret decodes a quoted base64 secret for fn and wipes it, and quoted, afterwards.
+func useSecret(quoted []byte, fn func([]byte) error) error {
+	defer crypto.Wipe(quoted)
 	if len(quoted) < 2 || quoted[0] != '"' || quoted[len(quoted)-1] != '"' {
 		return errBadPasskey
 	}

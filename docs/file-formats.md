@@ -55,7 +55,7 @@ words in any language is fine. They can't be copied.
 |---|---|---|
 | `key` | An API key, a token or a private key | The key |
 | `totp` | A 2FA code | The secret behind the code |
-| `passkey` | A passkey | The private key. No call ever returns it |
+| `passkey` | A passkey | The private key and the PRF secret. No call ever returns them |
 | `androidApp` | An Android app this login belongs to | Nothing |
 
 A `key` can be typed in or read from a file:
@@ -66,6 +66,17 @@ A `key` can be typed in or read from a file:
 
 It can be up to 64 KiB. `base64` is for files that aren't text. `fileName` is optional and never contains
 a path.
+
+A `passkey` has a place for additions, `ext`:
+
+```json
+{"v":1,"credentialId":"…","rpId":"…","userHandle":"…","userName":"…","userDisplayName":"…","alg":-7,
+ "privateKey":"…","createdAt":"<RFC 3339 UTC>","ext":{"prfSecret":"<base64, 32 bytes>"}}
+```
+
+`prfSecret` is for websites that ask a passkey for a [key](crypto.md#keys-for-websites). Every passkey that Vossken creates
+gets one. It is missing in passkeys from version 1.0 and in imported ones, and is never added later: two devices
+could add different ones. Version 1.0 keeps `ext` as it is. Other keys in `ext` are kept and ignored.
 
 ### Folders
 

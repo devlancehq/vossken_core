@@ -79,6 +79,18 @@ and nothing is written. Read it again and retry.
 - If the Go code panics inside a call, your app keeps running. You get `INTERNAL` with a fixed text. The
   reason is left out, because it might contain a secret.
 
+**PRF in passkeys.** `vossken_passkey_create` and `vossken_passkey_get` answer websites that ask for a
+[key](crypto.md#keys-for-websites). With `options`, everything is in there and in `responseJson`. Without `options`, send
+`prf` as in WebAuthn, with the values as base64url and **not hashed**:
+
+```json
+{"eval":{"first":"…","second":"…"},"evalByCredential":{"<credentialId>":{"first":"…"}}}
+```
+
+`second` is optional, and `evalByCredential` is only for signing in. The answer has
+`prf:{enabled,results:{first,second}}`. `enabled` is only there after creating. No `prf` in the answer means that the
+website didn't ask or that the passkey can't do it. Treat the results like a password.
+
 ## Versions
 
 The current version of the interface (ABI) is **1**. As long as this number stays the same, functions

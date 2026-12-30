@@ -217,7 +217,8 @@ func createOptions(rp, userID string, exclude ...string) json.RawMessage {
 	return b
 }
 
-// The whole passkey flow, and: no output of any call contains the private key.
+// The whole passkey flow, and: no output of any call contains the private key or the
+// PRF secret.
 func TestPasskeyFlowKeyNeverLeaves(t *testing.T) {
 	s := newVault(t)
 	env := testEnv(t)
@@ -320,11 +321,16 @@ func TestPasskeyFlowKeyNeverLeaves(t *testing.T) {
 					secrets = append(secrets, d, []byte(base64.RawURLEncoding.EncodeToString(d)))
 					return nil
 				})
+				_ = f.UsePRFSecret(func(k []byte) error {
+					secrets = append(secrets, bytes.Clone(k), []byte(base64.StdEncoding.EncodeToString(k)),
+						[]byte(base64.RawURLEncoding.EncodeToString(k)))
+					return nil
+				})
 			}
 		}
 	}
-	if len(secrets) != 10 {
-		t.Fatalf("expected 2 keys, got %d secrets", len(secrets))
+	if len(secrets) != 16 {
+		t.Fatalf("expected 2 keys and 2 PRF secrets, got %d secrets", len(secrets))
 	}
 	for _, out := range outputs {
 		for _, sec := range secrets {

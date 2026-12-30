@@ -99,6 +99,21 @@ devices, but can't change anything.
 The master key and the Secret Key together open the whole vault. So this way of unlocking is
 only as safe as the security hardware of your device. The core itself stores neither of them.
 
+## Keys for websites
+
+A website can ask a passkey for a key, for example to encrypt data. This is the
+[PRF extension](https://www.w3.org/TR/webauthn-3/#prf-extension) of WebAuthn. The website sends a value, and the same
+value always gives the same key:
+
+```text
+key = HMAC-SHA-256(PRF secret, SHA-256("WebAuthn PRF" ‖ 0x00 ‖ value))
+```
+
+The PRF secret is 32 random bytes, a different one for every passkey, and is never used for anything else. It stays in
+the core. A website only gets keys for its own passkeys, and only after the user confirmed the sign-in.
+
+If the passkey is deleted, its keys are gone, and so is everything that was encrypted only with them.
+
 ## How changes are detected
 
 Every encrypted piece, called a **blob**, looks like this:
@@ -174,6 +189,7 @@ We compare our results with published examples, called test vectors:
 | XChaCha20-Poly1305 | draft-irtf-cfrg-xchacha-03, A.3.1 |
 | Argon2id | the reference vectors of phc-winner-argon2 |
 | 2FA codes (TOTP) | RFC 6238, for all three hash methods |
+| Keys for websites (PRF) | WebAuthn Level 3, 16.17.1.2 |
 
 The whole way from the password to an encrypted record is tested with
 `internal/crypto/testdata/composition_v1.json`. Those values were made by a separate program

@@ -21,12 +21,18 @@ type CreateRequest struct {
 	UserName           string
 	UserDisplayName    string
 	ExcludeCredentials [][]byte
+	PRF                *PRFRequest // nil = not asked for
 }
 
 // GetRequest is what an assertion needs.
 type GetRequest struct {
 	RPID             string // "" = the caller's origin host
 	AllowCredentials [][]byte
+	PRF              *PRFRequest // nil = not asked for
+}
+
+type extensions struct {
+	PRF json.RawMessage `json:"prf"`
 }
 
 type credDescriptor struct {
@@ -52,6 +58,7 @@ func ParseCreationOptions(b []byte) (*CreateRequest, error) {
 			Alg  int    `json:"alg"`
 		} `json:"pubKeyCredParams"`
 		ExcludeCredentials []credDescriptor `json:"excludeCredentials"`
+		Extensions         extensions       `json:"extensions"`
 	}
 	if err := decodeOptions(b, &o); err != nil {
 		return nil, err
@@ -82,8 +89,12 @@ func ParseCreationOptions(b []byte) (*CreateRequest, error) {
 	if err != nil {
 		return nil, err
 	}
+	prf, err := ParsePRF(o.Extensions.PRF, true)
+	if err != nil {
+		return nil, err
+	}
 	r := &CreateRequest{UserHandle: uh, UserName: o.User.Name, UserDisplayName: o.User.DisplayName,
-		ExcludeCredentials: ex}
+		ExcludeCredentials: ex, PRF: prf}
 	if o.RP.ID != nil {
 		if *o.RP.ID == "" {
 			return nil, ErrBadInput
@@ -99,6 +110,7 @@ func ParseRequestOptions(b []byte) (*GetRequest, error) {
 		Challenge        string           `json:"challenge"`
 		RPID             *string          `json:"rpId"`
 		AllowCredentials []credDescriptor `json:"allowCredentials"`
+		Extensions       extensions       `json:"extensions"`
 	}
 	if err := decodeOptions(b, &o); err != nil {
 		return nil, err
@@ -113,7 +125,11 @@ func ParseRequestOptions(b []byte) (*GetRequest, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &GetRequest{AllowCredentials: allow}
+	prf, err := ParsePRF(o.Extensions.PRF, false)
+	if err != nil {
+		return nil, err
+	}
+	r := &GetRequest{AllowCredentials: allow, PRF: prf}
 	if o.RPID != nil {
 		if *o.RPID == "" {
 			return nil, ErrBadInput
@@ -165,8 +181,13 @@ func EncodeID(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) 
 var placeholderClientData = EncodeID([]byte("{}"))
 
 // RegistrationResponseJSON builds the RegistrationResponseJSON Android expects.
-func RegistrationResponseJSON(c *Created) ([]byte, error) {
+// prf is nil if the site didn't ask for it.
+func RegistrationResponseJSON(c *Created, prf *PRFResult) ([]byte, error) {
 	id := EncodeID(c.CredentialID)
+	ext := map[string]any{"credProps": map[string]any{"rk": true}}
+	if prf != nil {
+		ext["prf"] = prf
+	}
 	return json.Marshal(map[string]any{
 		"id": id, "rawId": id, "type": "public-key", "authenticatorAttachment": "platform",
 		"response": map[string]any{
@@ -177,13 +198,18 @@ func RegistrationResponseJSON(c *Created) ([]byte, error) {
 			"publicKeyAlgorithm": AlgES256,
 			"publicKey":          EncodeID(c.PublicKeySPKI),
 		},
-		"clientExtensionResults": map[string]any{"credProps": map[string]any{"rk": true}},
+		"clientExtensionResults": ext,
 	})
 }
 
 // AssertionResponseJSON builds the AuthenticationResponseJSON Android expects.
-func AssertionResponseJSON(credentialID, authData, signature, userHandle []byte) ([]byte, error) {
+// prf is nil if there is no PRF result.
+func AssertionResponseJSON(credentialID, authData, signature, userHandle []byte, prf *PRFResult) ([]byte, error) {
 	id := EncodeID(credentialID)
+	ext := map[string]any{}
+	if prf != nil {
+		ext["prf"] = prf
+	}
 	return json.Marshal(map[string]any{
 		"id": id, "rawId": id, "type": "public-key", "authenticatorAttachment": "platform",
 		"response": map[string]any{
@@ -192,6 +218,6 @@ func AssertionResponseJSON(credentialID, authData, signature, userHandle []byte)
 			"signature":         EncodeID(signature),
 			"userHandle":        EncodeID(userHandle),
 		},
-		"clientExtensionResults": map[string]any{},
+		"clientExtensionResults": ext,
 	})
 }

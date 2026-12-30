@@ -235,6 +235,7 @@ func TestParseRequestOptions(t *testing.T) {
 func FuzzParseOptions(f *testing.F) {
 	f.Add([]byte(`{"rp":{"id":"a.com"},"user":{"id":"dXNlcg"},"challenge":"YQ"}`))
 	f.Add([]byte(`{"challenge":"YQ","rpId":"a.com","allowCredentials":[{"id":"AAE"}]}`))
+	f.Add([]byte(`{"challenge":"YQ","extensions":{"prf":{"eval":{"first":"YQ"},"evalByCredential":{"AAE":{"first":"YQ","second":"YQ"}}}}}`))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		if r, err := ParseCreationOptions(b); err == nil && (len(r.UserHandle) == 0 || len(r.UserHandle) > 64) {
 			t.Fatal("bad user handle accepted")
