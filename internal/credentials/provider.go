@@ -440,6 +440,7 @@ type PasskeyCreateResult struct {
 	PublicKey         string             `json:"publicKey,omitempty"`         // SPKI, base64url
 	ResponseJSON      string             `json:"responseJson,omitempty"`      // Android RegistrationResponseJSON
 	PRF               *passkey.PRFResult `json:"prf,omitempty"`               // only if the site asked for it
+	HasPRF            bool               `json:"hasPrf,omitempty"`            // exists: the passkey to replace can make keys, which would be lost
 }
 
 func (r PasskeyCreateRequest) parse() (*passkey.CreateRequest, string, error) {
@@ -556,7 +557,8 @@ func PasskeyCreate(s *store.Store, r PasskeyCreateRequest, env Env) (PasskeyCrea
 	case r.ItemID != "" && r.NewItemName == "":
 		err = s.AddPasskeyToItem(r.ItemID, r.Rev, field, r.Replace)
 		if errors.Is(err, vault.ErrPasskeyExists) {
-			return PasskeyCreateResult{Status: StatusExists}, nil
+			hasPRF, err := replacesPRF(s, r.ItemID, rp, passkey.EncodeID(cr.UserHandle))
+			return PasskeyCreateResult{Status: StatusExists, HasPRF: hasPRF}, err
 		}
 	case r.ItemID == "" && r.NewItemName != "":
 		fields := []vault.Field{{Kind: vault.FieldURL, Label: "Website", Value: "https://" + rp}}
@@ -591,6 +593,20 @@ type PasskeyListRequest struct {
 	Options json.RawMessage `json:"options,omitempty"` // PublicKeyCredentialRequestOptionsJSON, as a JSON string
 	RPID    string          `json:"rpId,omitempty"`
 	Allow   []string        `json:"allow,omitempty"` // base64url credential IDs; empty = any for the rpId
+}
+
+// replacesPRF reports whether the item's passkey for this site and user has a PRF secret.
+func replacesPRF(s *store.Store, itemID, rpID, userHandle string) (bool, error) {
+	rec, err := s.Get(itemID)
+	if err != nil {
+		return false, err
+	}
+	for _, f := range rec.Item.Fields {
+		if p := f.Passkey; p != nil && p.RPID == rpID && p.UserHandle == userHandle && p.HasPRF {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // PasskeyRow is one passkey offered for sign-in (no key material).

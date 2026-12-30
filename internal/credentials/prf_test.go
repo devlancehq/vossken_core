@@ -142,4 +142,28 @@ func TestPasskeyWithoutPRFSecret(t *testing.T) {
 	if err != nil || got.Status != StatusOK || got.Signature == "" || got.PRF != nil {
 		t.Fatalf("%+v %v", got, err)
 	}
+
+	// Replacing it loses no key. The new passkey has one, so replacing that does.
+	replace := func(again bool) PasskeyCreateResult {
+		t.Helper()
+		rec, err := s.Get(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := PasskeyCreate(s, PasskeyCreateRequest{Caller: web, RPID: "github.com",
+			UserHandle: base64.RawURLEncoding.EncodeToString([]byte("user")), ItemID: id, Rev: vault.Rev(rec), Replace: again}, testEnv(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := replace(false); r.Status != StatusExists || r.HasPRF {
+		t.Fatalf("old passkey: %+v", r)
+	}
+	if r := replace(true); r.Status != StatusOK || r.HasPRF {
+		t.Fatalf("replaced: %+v", r)
+	}
+	if r := replace(false); r.Status != StatusExists || !r.HasPRF {
+		t.Fatalf("new passkey: %+v", r)
+	}
 }

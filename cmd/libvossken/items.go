@@ -17,7 +17,7 @@ import (
 //	                    | {"encoding","size":<bytes>},    // key
 //	                    | {"words":<count>},              // walletWords
 //	                    | {"confirmed":<bool>},           // androidApp
-//	                    | {"createdAt":<RFC3339 UTC>},    // passkey
+//	                    | {"createdAt":<RFC3339 UTC>,"hasPrf":<bool>}, // passkey
 //	            "parts":{"<part>":{"hidden","revealable","copyable","value"?,"empty"?}}}]}
 //
 // A part has "value" only when it isn't hidden. "empty": true marks a part with no value.
@@ -74,7 +74,7 @@ func viewOf(rec *vault.Record) itemView {
 			fv.Info = map[string]any{"confirmed": f.AndroidApp.Confirmed()}
 		}
 		if f.Passkey != nil {
-			fv.Info = map[string]any{"createdAt": f.Passkey.CreatedAt}
+			fv.Info = map[string]any{"createdAt": f.Passkey.CreatedAt, "hasPrf": f.Passkey.HasPRF}
 		}
 		for _, part := range f.Parts() {
 			pol, _ := f.Policy(part)

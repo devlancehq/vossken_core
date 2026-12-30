@@ -91,6 +91,10 @@ and nothing is written. Read it again and retry.
 `prf:{enabled,results:{first,second}}`. `enabled` is only there after creating. No `prf` in the answer means that the
 website didn't ask or that the passkey can't do it. Treat the results like a password.
 
+Deleting or replacing a passkey also deletes its keys, so data that a website encrypted with them stays locked. Warn
+people before that. `hasPrf` tells you when: in a passkey's `info` from `vossken_get_item`, and next to the status
+`exists` of `vossken_passkey_create`.
+
 ## Versions
 
 The current version of the interface (ABI) is **1**. As long as this number stays the same, functions

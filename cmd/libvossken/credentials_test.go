@@ -103,7 +103,7 @@ func TestCredentialAPIKeyNeverInOutput(t *testing.T) {
 			continue
 		}
 		at, _ := f.Info["createdAt"].(string)
-		if _, err := time.Parse(time.RFC3339, at); err != nil || len(f.Info) != 1 {
+		if _, err := time.Parse(time.RFC3339, at); err != nil || f.Info["hasPrf"] != true || len(f.Info) != 2 {
 			t.Fatalf("passkey info %v", f.Info)
 		}
 	}
